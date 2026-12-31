@@ -608,38 +608,73 @@
         // Collapsed dark pit
         ctx.fillStyle = '#0d0806';
         ctx.fillRect(u.x + 2, u.y + 2, TILE - 4, TILE - 4);
-        ctx.strokeStyle = 'rgba(240, 110, 94, 0.45)';
+        ctx.strokeStyle = 'rgba(240, 110, 94, 0.55)';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 4]);
         ctx.strokeRect(u.x + 3, u.y + 3, TILE - 6, TILE - 6);
-        drawLabel('BROKEN', ucx, ucy, 'rgba(30, 12, 10, 0.92)', '#f06e5e');
+        drawLabel('BROKEN', ucx, ucy, 'rgba(30, 12, 10, 0.94)', '#ff8577');
       } else {
         const ratio = u.triggered ? Math.max(0, u.timer / 2.0) : 1;
-        const shake = u.triggered ? (Math.sin(state.pulse * 12) * 1.5) : 0;
-        ctx.translate(shake, 0);
-        ctx.fillStyle = u.triggered
-          ? `rgba(244, 130, 40, ${0.42 + 0.25 * (1 - ratio)})`
-          : 'rgba(180, 130, 60, 0.25)';
-        ctx.strokeStyle = u.triggered ? '#ff944d' : '#c9974c';
-        ctx.lineWidth = 2;
+        const urgent = u.triggered && u.timer <= 0.75;
+        const warn = u.triggered && !urgent;
+
+        // Progressive shake as deadline gets closer
+        const shakeAmt = !u.triggered ? 0 : (urgent ? 2.6 : 1.1);
+        const shakeX = shakeAmt ? Math.sin(state.pulse * (urgent ? 22 : 12)) * shakeAmt : 0;
+        const shakeY = shakeAmt ? Math.cos(state.pulse * (urgent ? 18 : 10)) * (shakeAmt * 0.5) : 0;
+        ctx.translate(shakeX, shakeY);
+
+        // Color shifts: ochre (idle) -> bright orange (warn) -> pulsing crimson (urgent)
+        const fillCol = !u.triggered
+          ? 'rgba(180, 130, 60, 0.25)'
+          : urgent
+            ? `rgba(220, 48, 42, ${0.55 + 0.28 * Math.sin(state.pulse * 16)})`
+            : `rgba(244, 135, 38, ${0.42 + 0.2 * (1 - ratio)})`;
+        const strokeCol = !u.triggered ? '#c9974c' : (urgent ? '#ff4d4d' : '#ff9f43');
+
+        ctx.fillStyle = fillCol;
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = urgent ? 2.8 : 2;
         ctx.beginPath();
         ctx.roundRect(u.x + 3, u.y + 3, TILE - 6, TILE - 6, 5);
         ctx.fill();
         ctx.stroke();
 
-        // Crack lines
-        ctx.strokeStyle = u.triggered ? '#fff0d0' : 'rgba(255, 224, 160, 0.5)';
-        ctx.lineWidth = 1.5;
+        // Deepening crack lines
+        ctx.strokeStyle = urgent ? '#ffe0e0' : (warn ? '#fff0d0' : 'rgba(255, 224, 160, 0.55)');
+        ctx.lineWidth = urgent ? 2 : 1.4;
         ctx.beginPath();
-        ctx.moveTo(u.x + 10, u.y + 10);
+        ctx.moveTo(u.x + 9, u.y + 9);
         ctx.lineTo(ucx, ucy - 2);
-        ctx.lineTo(u.x + TILE - 10, u.y + 12);
+        ctx.lineTo(u.x + TILE - 9, u.y + 11);
         ctx.moveTo(ucx, ucy - 2);
-        ctx.lineTo(u.x + TILE - 14, u.y + TILE - 10);
+        ctx.lineTo(u.x + TILE - 13, u.y + TILE - 9);
+        if (u.triggered) {
+          ctx.moveTo(ucx, ucy - 2);
+          ctx.lineTo(u.x + 11, u.y + TILE - 11);
+        }
         ctx.stroke();
 
+        // Shrinking radial countdown ring when triggered
+        if (u.triggered) {
+          ctx.beginPath();
+          ctx.arc(ucx, ucy - 2, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.strokeStyle = urgent ? '#ffffff' : '#ffe6a3';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Bottom linear progress bar for quick peripheral reading
+          const barW = TILE - 12;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.fillRect(u.x + 6, u.y + 5, barW, 4);
+          ctx.fillStyle = urgent ? '#ff4d4d' : '#ffd269';
+          ctx.fillRect(u.x + 6, u.y + 5, barW * ratio, 4);
+        }
+
         const lbl = u.triggered ? `${u.timer.toFixed(1)}s` : 'CRACKED';
-        drawLabel(lbl, ucx, u.y + TILE - 7, 'rgba(72, 38, 10, 0.94)', '#ffe6b0');
+        const lblBg = urgent ? 'rgba(130, 14, 14, 0.96)' : 'rgba(72, 38, 10, 0.94)';
+        const lblFg = urgent ? '#ffffff' : '#ffe6b0';
+        drawLabel(lbl, ucx, u.y + TILE - 7, lblBg, lblFg);
       }
       ctx.restore();
     }
