@@ -1,9 +1,12 @@
-// Marimba Periscope — 2-Stage Chamber Stealth Game
+// Marimba Periscope — 2-Stage Grid Stealth Chamber
 (() => {
   'use strict';
 
-  const WORLD_W = 960;
-  const WORLD_H = 580;
+  const TILE = 48;
+  const COLS = 20;
+  const ROWS = 12;
+  const WORLD_W = COLS * TILE; // 960
+  const WORLD_H = ROWS * TILE; // 576
 
   // --- Optional Web Audio Feedback ---
   class Sound {
@@ -24,7 +27,7 @@
       this.muted = !this.muted;
       return this.muted;
     }
-    tone(freq, dur = 0.22, type = 'sine', vol = 0.16) {
+    tone(freq, dur = 0.2, type = 'sine', vol = 0.14) {
       if (this.muted || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
@@ -39,90 +42,68 @@
       osc.start(now);
       osc.stop(now + dur + 0.02);
     }
+    playPrism() {
+      this.tone(587.33, 0.18, 'triangle', 0.16);
+      setTimeout(() => this.tone(880, 0.22, 'sine', 0.12), 55);
+    }
     playExit() {
       [440, 554.37, 659.25, 880].forEach((f, i) => {
-        setTimeout(() => this.tone(f, 0.28, 'triangle', 0.16), i * 85);
+        setTimeout(() => this.tone(f, 0.26, 'triangle', 0.15), i * 80);
       });
     }
     playCaught() {
-      this.tone(220, 0.25, 'sawtooth', 0.12);
-      setTimeout(() => this.tone(165, 0.35, 'sawtooth', 0.14), 120);
+      this.tone(220, 0.22, 'sawtooth', 0.12);
+      setTimeout(() => this.tone(160, 0.32, 'sawtooth', 0.14), 110);
     }
   }
 
   const sound = new Sound();
 
-  // --- Stage Definitions (Both must be completed to win) ---
+  // --- Grid Stage Definitions ---
+  // Legend: '#' = wall, '.' = walkable floor, 'S' = player spawn,
+  //         'P' = prism, 'H' = hazard, 'E' = exit
   const STAGES = [
     {
       name: 'Stage 1: Outer Gallery',
-      spawn: { x: 80, y: WORLD_H / 2 },
-      exit: { x: 870, y: WORLD_H / 2, w: 46, h: 96 },
-      walls: [
-        // Outer perimeter walls
-        { x: 0, y: 0, w: WORLD_W, h: 24 },
-        { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
-        { x: 0, y: 0, w: 24, h: WORLD_H },
-        { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
-        // Interior acoustic pillars (cover)
-        { x: 220, y: 120, w: 48, h: 140 },
-        { x: 220, y: 340, w: 48, h: 140 },
-        { x: 450, y: 205, w: 60, h: 170 },
-        { x: 680, y: 110, w: 48, h: 150 },
-        { x: 680, y: 330, w: 48, h: 150 }
+      grid: [
+        '####################',
+        '#..P...#...........#',
+        '#......#...H...P...#',
+        '#..#...#...#.......#',
+        '#..#.......#...#...#',
+        '#S.#...H...#...#..E#',
+        '#..#.......#...#...#',
+        '#..#...#...#.......#',
+        '#......#...H...P...#',
+        '#..P...#...........#',
+        '#..................#',
+        '####################'
       ],
       sentries: [
-        {
-          speed: 95,
-          range: 175,
-          fov: 0.72,
-          path: [{ x: 350, y: 95 }, { x: 350, y: 485 }]
-        },
-        {
-          speed: 105,
-          range: 180,
-          fov: 0.72,
-          path: [{ x: 590, y: 485 }, { x: 590, y: 95 }]
-        }
+        { speed: 92, range: 165, fov: 0.72, path: [{ c: 5, r: 1.5 }, { c: 5, r: 10.5 }] },
+        { speed: 102, range: 170, fov: 0.72, path: [{ c: 13.5, r: 10.5 }, { c: 13.5, r: 1.5 }] }
       ]
     },
     {
       name: 'Stage 2: Inner Sanctum',
-      spawn: { x: 76, y: 495 },
-      exit: { x: 865, y: 80, w: 46, h: 86 },
-      walls: [
-        // Outer perimeter walls
-        { x: 0, y: 0, w: WORLD_W, h: 24 },
-        { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
-        { x: 0, y: 0, w: 24, h: WORLD_H },
-        { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
-        // Interior cover corridors
-        { x: 185, y: 320, w: 46, h: 170 },
-        { x: 185, y: 85, w: 46, h: 145 },
-        { x: 375, y: 200, w: 195, h: 46 },
-        { x: 375, y: 350, w: 195, h: 46 },
-        { x: 700, y: 140, w: 46, h: 220 },
-        { x: 700, y: 440, w: 46, h: 116 }
+      grid: [
+        '####################',
+        '#..P.......#......E#',
+        '#..#..H....#...#...#',
+        '#..#.......#...#.P.#',
+        '#..#..###..#...#...#',
+        '#.....#P#..H.......#',
+        '#..H..#.#......#...#',
+        '#..#..###..#...#...#',
+        '#..#.......#...#H..#',
+        '#S.#...P...#...#...#',
+        '#..#.......H...P...#',
+        '####################'
       ],
       sentries: [
-        {
-          speed: 120,
-          range: 185,
-          fov: 0.75,
-          path: [{ x: 300, y: 85 }, { x: 300, y: 495 }]
-        },
-        {
-          speed: 115,
-          range: 190,
-          fov: 0.70,
-          path: [{ x: 390, y: 115 }, { x: 635, y: 115 }]
-        },
-        {
-          speed: 125,
-          range: 185,
-          fov: 0.75,
-          path: [{ x: 635, y: 495 }, { x: 635, y: 280 }, { x: 825, y: 280 }, { x: 825, y: 495 }]
-        }
+        { speed: 112, range: 175, fov: 0.74, path: [{ c: 5.5, r: 1.5 }, { c: 10.5, r: 1.5 }, { c: 10.5, r: 3.5 }, { c: 5.5, r: 3.5 }] },
+        { speed: 118, range: 175, fov: 0.72, path: [{ c: 10.5, r: 9.5 }, { c: 4.5, r: 9.5 }] },
+        { speed: 122, range: 175, fov: 0.74, path: [{ c: 13.5, r: 2.5 }, { c: 13.5, r: 9.5 }, { c: 17.5, r: 9.5 }, { c: 17.5, r: 2.5 }] }
       ]
     }
   ];
@@ -135,6 +116,7 @@
     hud: document.getElementById('hud'),
     controlsBar: document.getElementById('controlsBar'),
     stage: document.getElementById('hudStage'),
+    prisms: document.getElementById('hudPrisms'),
     alertBar: document.getElementById('hudAlertBar'),
     time: document.getElementById('hudTime'),
     muteBtn: document.getElementById('muteBtn'),
@@ -157,8 +139,12 @@
     stageIdx: 0,
     elapsed: 0,
     retries: 0,
-    alert: 0, // 0..1
-    player: { x: 80, y: 290, r: 14, speed: 195 },
+    alert: 0,
+    player: { x: 72, y: 264, r: 14, speed: 190 },
+    walls: [],
+    hazards: [],
+    prisms: [],
+    exit: null,
     sentries: [],
     keys: new Set(),
     viewScale: 1,
@@ -177,33 +163,72 @@
     canvas.style.height = h + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const pad = 34;
-    state.viewScale = Math.min((w - pad) / WORLD_W, (h - pad - 56) / WORLD_H);
+    const topReserve = 66;
+    const bottomReserve = 46;
+    const padX = 24;
+    state.viewScale = Math.min(
+      (w - padX) / WORLD_W,
+      (h - topReserve - bottomReserve) / WORLD_H
+    );
     state.offsetX = (w - WORLD_W * state.viewScale) * 0.5;
-    state.offsetY = (h - WORLD_H * state.viewScale) * 0.5 + 8;
+    state.offsetY = topReserve + (h - topReserve - bottomReserve - WORLD_H * state.viewScale) * 0.5;
   }
 
   function loadStage(idx) {
     state.stageIdx = idx;
     const def = STAGES[idx];
-    state.player.x = def.spawn.x;
-    state.player.y = def.spawn.y;
+    state.walls = [];
+    state.hazards = [];
+    state.prisms = [];
+    state.exit = null;
     state.alert = 0;
-    state.sentries = def.sentries.map(s => ({
-      x: s.path[0].x,
-      y: s.path[0].y,
-      path: s.path,
-      targetIdx: 1 % s.path.length,
-      speed: s.speed,
-      range: s.range,
-      fov: s.fov,
-      angle: Math.atan2(s.path[1].y - s.path[0].y, s.path[1].x - s.path[0].x)
-    }));
+
+    for (let r = 0; r < ROWS; r++) {
+      const row = def.grid[r];
+      for (let c = 0; c < COLS; c++) {
+        const ch = row[c];
+        const x = c * TILE;
+        const y = r * TILE;
+        if (ch === '#') {
+          state.walls.push({ x, y, w: TILE, h: TILE });
+        } else if (ch === 'S') {
+          state.player.x = x + TILE * 0.5;
+          state.player.y = y + TILE * 0.5;
+        } else if (ch === 'P') {
+          state.prisms.push({ x: x + TILE * 0.5, y: y + TILE * 0.5, collected: false });
+        } else if (ch === 'H') {
+          state.hazards.push({ x: x + 6, y: y + 6, w: TILE - 12, h: TILE - 12 });
+        } else if (ch === 'E') {
+          state.exit = { x: x + 4, y: y + 4, w: TILE - 8, h: TILE - 8 };
+        }
+      }
+    }
+
+    state.sentries = def.sentries.map(s => {
+      const pts = s.path.map(p => ({ x: p.c * TILE, y: p.r * TILE }));
+      return {
+        x: pts[0].x,
+        y: pts[0].y,
+        path: pts,
+        targetIdx: 1 % pts.length,
+        speed: s.speed,
+        range: s.range,
+        fov: s.fov,
+        angle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x)
+      };
+    });
+
     ui.stage.textContent = `${idx + 1} / ${STAGES.length}`;
+    updatePrismsHUD();
     ui.alertBar.style.width = '0%';
   }
 
-  // --- Geometry & Line-of-Sight ---
+  function updatePrismsHUD() {
+    const got = state.prisms.filter(p => p.collected).length;
+    ui.prisms.textContent = `${got} / ${state.prisms.length}`;
+  }
+
+  // --- Geometry & LOS ---
   function circleRectCollide(cx, cy, r, rect) {
     const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
     const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -240,7 +265,7 @@
     return true;
   }
 
-  function canSentrySeePlayer(sentry, walls) {
+  function canSentrySeePlayer(sentry) {
     const dx = state.player.x - sentry.x;
     const dy = state.player.y - sentry.y;
     const dist = Math.hypot(dx, dy);
@@ -252,7 +277,7 @@
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) > sentry.fov * 0.5) return false;
 
-    for (const w of walls) {
+    for (const w of state.walls) {
       if (segIntersectsRect(sentry.x, sentry.y, state.player.x, state.player.y, w)) {
         return false;
       }
@@ -260,15 +285,20 @@
     return true;
   }
 
+  function failStage() {
+    state.mode = 'caught';
+    state.retries++;
+    sound.playCaught();
+    ui.caughtOverlay.classList.remove('hidden');
+  }
+
   // --- Update ---
   function update(dt) {
-    state.pulse += dt * 3;
+    state.pulse += dt * 3.2;
     if (state.mode !== 'playing') return;
 
     state.elapsed += dt;
     ui.time.textContent = `${Math.floor(state.elapsed)}s`;
-
-    const def = STAGES[state.stageIdx];
 
     // Player movement
     let mx = 0;
@@ -286,16 +316,33 @@
       const vy = (my / len) * spd * dt;
 
       const tryX = state.player.x + vx;
-      if (!def.walls.some(w => circleRectCollide(tryX, state.player.y, state.player.r, w))) {
+      if (!state.walls.some(w => circleRectCollide(tryX, state.player.y, state.player.r, w))) {
         state.player.x = tryX;
       }
       const tryY = state.player.y + vy;
-      if (!def.walls.some(w => circleRectCollide(state.player.x, tryY, state.player.r, w))) {
+      if (!state.walls.some(w => circleRectCollide(state.player.x, tryY, state.player.r, w))) {
         state.player.y = tryY;
       }
     }
 
-    // Update sentries & check vision
+    // Prisms pickup
+    for (const p of state.prisms) {
+      if (!p.collected && Math.hypot(state.player.x - p.x, state.player.y - p.y) < state.player.r + 12) {
+        p.collected = true;
+        sound.playPrism();
+        updatePrismsHUD();
+      }
+    }
+
+    // Hazard collision
+    for (const h of state.hazards) {
+      if (circleRectCollide(state.player.x, state.player.y, state.player.r - 3, h)) {
+        failStage();
+        return;
+      }
+    }
+
+    // Sentries patrol & vision
     let spotted = false;
     for (const s of state.sentries) {
       const target = s.path[s.targetIdx];
@@ -314,7 +361,7 @@
         s.angle += diff * Math.min(1, dt * 8);
       }
 
-      if (canSentrySeePlayer(s, def.walls)) {
+      if (canSentrySeePlayer(s)) {
         spotted = true;
       }
     }
@@ -322,25 +369,23 @@
     if (spotted) {
       state.alert = Math.min(1, state.alert + dt * 2.2);
       if (state.alert >= 1) {
-        state.mode = 'caught';
-        state.retries++;
-        sound.playCaught();
-        ui.caughtOverlay.classList.remove('hidden');
+        failStage();
+        return;
       }
     } else {
       state.alert = Math.max(0, state.alert - dt * 1.4);
     }
     ui.alertBar.style.width = `${Math.round(state.alert * 100)}%`;
 
-    // Check exit reached
-    if (circleRectCollide(state.player.x, state.player.y, state.player.r, def.exit)) {
+    // Exit check
+    if (state.exit && circleRectCollide(state.player.x, state.player.y, state.player.r, state.exit)) {
       sound.playExit();
       if (state.stageIdx < STAGES.length - 1) {
         state.mode = 'stageclear';
         ui.stageClearOverlay.classList.remove('hidden');
       } else {
         state.mode = 'victory';
-        ui.victorySubtitle.textContent = 'You slipped past every patrolling sentry and escaped both chambers!';
+        ui.victorySubtitle.textContent = 'You cleared both grid chambers and reached the final Exit!';
         ui.victoryTime.textContent = `${Math.floor(state.elapsed)}s`;
         ui.victorySpotted.textContent = String(state.retries);
         ui.victoryOverlay.classList.remove('hidden');
@@ -348,99 +393,130 @@
     }
   }
 
-  // --- Rendering ---
+  // --- Render ---
   function render() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    ctx.fillStyle = '#1a120d';
+    ctx.fillStyle = '#18100c';
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
     ctx.translate(state.offsetX, state.offsetY);
     ctx.scale(state.viewScale, state.viewScale);
 
-    const def = STAGES[state.stageIdx];
-
-    // Chamber floor
-    ctx.fillStyle = '#2d1f17';
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-    // Subtle tile grid
-    ctx.strokeStyle = 'rgba(255, 232, 198, 0.05)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= WORLD_W; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, WORLD_H);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= WORLD_H; y += 48) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(WORLD_W, y);
-      ctx.stroke();
+    // Walkable floor grid
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#2f2018' : '#291b14';
+        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      }
     }
 
-    // Patrol path guide lines (subtle)
+    // Hazards (danger tiles)
+    const hPulse = 0.7 + 0.3 * Math.sin(state.pulse * 1.6);
+    for (const hz of state.hazards) {
+      ctx.save();
+      ctx.fillStyle = `rgba(240, 110, 94, ${0.22 * hPulse})`;
+      ctx.strokeStyle = `rgba(240, 110, 94, ${0.75 * hPulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(hz.x, hz.y, hz.w, hz.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Warning X / spikes
+      ctx.strokeStyle = '#f06e5e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(hz.x + 8, hz.y + 8);
+      ctx.lineTo(hz.x + hz.w - 8, hz.y + hz.h - 8);
+      ctx.moveTo(hz.x + hz.w - 8, hz.y + 8);
+      ctx.lineTo(hz.x + 8, hz.y + hz.h - 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Patrol paths
     ctx.save();
     ctx.setLineDash([6, 8]);
     ctx.strokeStyle = 'rgba(244, 168, 59, 0.16)';
     ctx.lineWidth = 2;
     for (const s of state.sentries) {
       ctx.beginPath();
-      s.path.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
+      s.path.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       if (s.path.length > 2) ctx.closePath();
       ctx.stroke();
     }
     ctx.restore();
 
-    // Glowing Exit zone
-    const ex = def.exit;
-    const glow = 0.65 + 0.35 * Math.sin(state.pulse);
-    ctx.save();
-    ctx.shadowColor = '#3ec6b8';
-    ctx.shadowBlur = 22 * glow;
-    ctx.fillStyle = 'rgba(62, 198, 184, 0.28)';
-    ctx.strokeStyle = '#3ec6b8';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(ex.x, ex.y, ex.w, ex.h, 10);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#e7fffa';
-    ctx.font = '800 11px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('EXIT', ex.x + ex.w / 2, ex.y + ex.h / 2);
-    ctx.restore();
+    // Exit tile
+    if (state.exit) {
+      const ex = state.exit;
+      const glow = 0.65 + 0.35 * Math.sin(state.pulse);
+      ctx.save();
+      ctx.shadowColor = '#3ec6b8';
+      ctx.shadowBlur = 20 * glow;
+      ctx.fillStyle = 'rgba(62, 198, 184, 0.3)';
+      ctx.strokeStyle = '#3ec6b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(ex.x, ex.y, ex.w, ex.h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e7fffa';
+      ctx.font = '800 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('EXIT', ex.x + ex.w / 2, ex.y + ex.h / 2);
+      ctx.restore();
+    }
 
     // Sentry vision cones
     for (const s of state.sentries) {
-      const sees = canSentrySeePlayer(s, def.walls);
+      const sees = canSentrySeePlayer(s);
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.arc(s.x, s.y, s.range, s.angle - s.fov / 2, s.angle + s.fov / 2);
       ctx.closePath();
-      ctx.fillStyle = sees ? 'rgba(240, 110, 94, 0.34)' : 'rgba(244, 168, 59, 0.20)';
+      ctx.fillStyle = sees ? 'rgba(240, 110, 94, 0.34)' : 'rgba(244, 168, 59, 0.19)';
       ctx.fill();
-      ctx.strokeStyle = sees ? 'rgba(240, 110, 94, 0.7)' : 'rgba(244, 168, 59, 0.45)';
+      ctx.strokeStyle = sees ? 'rgba(240, 110, 94, 0.72)' : 'rgba(244, 168, 59, 0.45)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Walls & pillars
-    for (const wl of def.walls) {
+    // Walls
+    for (const wl of state.walls) {
       ctx.fillStyle = '#533524';
       ctx.fillRect(wl.x, wl.y, wl.w, wl.h);
       ctx.strokeStyle = '#8b5a3c';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(wl.x + 1, wl.y + 1, wl.w - 2, wl.h - 2);
+    }
+
+    // Prisms (diamond crystals)
+    for (const p of state.prisms) {
+      if (p.collected) continue;
+      const bob = Math.sin(state.pulse * 1.3 + p.x) * 2.5;
+      ctx.save();
+      ctx.translate(p.x, p.y + bob);
+      ctx.shadowColor = '#f4a83b';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#fbd286';
+      ctx.strokeStyle = '#f4a83b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Sentries
@@ -452,13 +528,12 @@
       ctx.strokeStyle = '#fff5e6';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Eye / lantern front
       ctx.fillStyle = '#fbd286';
       ctx.beginPath();
-      ctx.arc(10, 0, 5, 0, Math.PI * 2);
+      ctx.arc(9, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -480,7 +555,7 @@
     ctx.restore();
   }
 
-  // --- Loop & Input ---
+  // --- Loop & Events ---
   let lastTs = performance.now();
   function loop(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
