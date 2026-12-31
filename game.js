@@ -81,7 +81,7 @@
         '####################'
       ],
       sentries: [
-        { speed: 92, range: 165, fov: 0.72, path: [{ c: 11.5, r: 1.5 }, { c: 11.5, r: 10.5 }] }
+        { speed: 78, range: 160, fov: 0.68, path: [{ c: 11.5, r: 1.5 }, { c: 11.5, r: 10.5 }] }
       ]
     },
     {
@@ -536,6 +536,13 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(text, x, y + 0.5);
       ctx.restore();
+    }
+
+    // Stage 1 subtle in-world teaching cues (drawn on floor so board stays clean)
+    if (state.stageIdx === 0) {
+      drawLabel('1. WASD / ARROWS', 120, 316, 'rgba(20, 20, 20, 0.72)', '#e8fbff');
+      drawLabel('2. CLICK + Q/E TO ROTATE', 360, 74, 'rgba(60, 38, 10, 0.80)', '#ffe6a3');
+      drawLabel('3. TIME THE SENTRY', 552, 46, 'rgba(72, 22, 18, 0.80)', '#ffd2c9');
     }
 
     // Patrol paths (dashed amber route lines)
