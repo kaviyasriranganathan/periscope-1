@@ -118,6 +118,7 @@
     controlsBar: document.getElementById('controlsBar'),
     stage: document.getElementById('hudStage'),
     prisms: document.getElementById('hudPrisms'),
+    lives: document.getElementById('hudLives'),
     alertBar: document.getElementById('hudAlertBar'),
     time: document.getElementById('hudTime'),
     muteBtn: document.getElementById('muteBtn'),
@@ -140,6 +141,12 @@
     stageIdx: 0,
     elapsed: 0,
     retries: 0,
+    lives: 3,
+    maxLives: 3,
+    invuln: 0,
+    hitFlash: 0,
+    hitMsg: '',
+    hitMsgTimer: 0,
     alert: 0,
     player: { col: 1, row: 5, x: 72, y: 264, r: 14 },
     walls: [],
@@ -243,8 +250,13 @@
 
     ui.stage.textContent = `${idx + 1} / ${STAGES.length}`;
     updatePrismsHUD();
+    updateLivesHUD();
     ui.alertBar.style.width = '0%';
     refreshBeam();
+  }
+
+  function updateLivesHUD() {
+    ui.lives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, state.maxLives - state.lives));
   }
 
   function updatePrismsHUD() {
@@ -309,11 +321,36 @@
     return true;
   }
 
-  function failStage() {
-    state.mode = 'caught';
-    state.retries++;
+  function failStage(reason = 'Hazard hit!') {
+    if (state.invuln > 0) return;
+    state.lives = Math.max(0, state.lives - 1);
+    updateLivesHUD();
     sound.playCaught();
-    ui.caughtOverlay.classList.remove('hidden');
+    state.hitFlash = 0.45;
+    state.hitMsg = `${reason}  −1 LIFE`;
+    state.hitMsgTimer = 1.6;
+
+    if (state.lives <= 0) {
+      state.mode = 'caught';
+      state.retries++;
+      ui.caughtOverlay.classList.remove('hidden');
+      return;
+    }
+
+    // Respawn player at stage start with brief invulnerability
+    const def = STAGES[state.stageIdx];
+    for (let r = 0; r < ROWS; r++) {
+      const c = def.grid[r].indexOf('S');
+      if (c !== -1) {
+        state.player.col = c;
+        state.player.row = r;
+        state.player.x = c * TILE + TILE * 0.5;
+        state.player.y = r * TILE + TILE * 0.5;
+        break;
+      }
+    }
+    state.alert = 0;
+    state.invuln = 1.6;
   }
 
   // --- Update ---
@@ -323,6 +360,9 @@
 
     state.elapsed += dt;
     ui.time.textContent = `${Math.floor(state.elapsed)}s`;
+    if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
+    if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - dt);
+    if (state.hitMsgTimer > 0) state.hitMsgTimer = Math.max(0, state.hitMsgTimer - dt);
 
     // Smoothly snap player visual position to current tile center
     const targetX = state.player.col * TILE + TILE * 0.5;
@@ -371,7 +411,7 @@
         }
       }
       if (u.crumbled && onTile) {
-        failStage();
+        failStage('Fell into pit!');
         return;
       }
     }
@@ -379,7 +419,7 @@
     // Hazard collision
     for (const h of state.hazards) {
       if (circleRectCollide(state.player.x, state.player.y, state.player.r - 3, h)) {
-        failStage();
+        failStage('Trap hit!');
         return;
       }
     }
@@ -403,6 +443,11 @@
         s.angle += diff * Math.min(1, dt * 8);
       }
 
+      if (Math.hypot(state.player.x - s.x, state.player.y - s.y) < state.player.r + 14) {
+        failStage('Sentry collision!');
+        return;
+      }
+
       if (canSentrySeePlayer(s)) {
         spotted = true;
       }
@@ -411,7 +456,7 @@
     if (spotted) {
       state.alert = Math.min(1, state.alert + dt * 2.2);
       if (state.alert >= 1) {
-        failStage();
+        failStage('Spotted by sentry!');
         return;
       }
     } else {
@@ -614,16 +659,24 @@
       drawLabel('3. TIME THE SENTRY', 552, 46, 'rgba(72, 22, 18, 0.80)', '#ffd2c9');
     }
 
-    // Patrol paths (dashed amber route lines)
+    // Patrol paths (dashed amber route lines + waypoint dots)
     ctx.save();
-    ctx.setLineDash([5, 7]);
-    ctx.strokeStyle = 'rgba(244, 168, 59, 0.28)';
-    ctx.lineWidth = 2;
     for (const s of state.sentries) {
+      ctx.setLineDash([5, 7]);
+      ctx.strokeStyle = 'rgba(244, 168, 59, 0.34)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       s.path.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       if (s.path.length > 2) ctx.closePath();
       ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(244, 168, 59, 0.55)';
+      for (const p of s.path) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
 
@@ -1029,6 +1082,15 @@
 
     drawLabel('YOU', state.player.x, state.player.y - 22, 'rgba(10, 68, 88, 0.94)', '#dcf8ff');
 
+    // Hit feedback banner & brief screen flash when losing a life
+    if (state.hitMsgTimer > 0) {
+      drawLabel(state.hitMsg, WORLD_W * 0.5, 42, 'rgba(145, 18, 18, 0.96)', '#ffe6e6');
+    }
+    if (state.hitFlash > 0) {
+      ctx.fillStyle = `rgba(255, 60, 60, ${state.hitFlash * 0.55})`;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
     ctx.restore();
   }
 
@@ -1118,12 +1180,14 @@
     ui.controlsBar.classList.remove('hidden');
     state.elapsed = 0;
     state.retries = 0;
+    state.lives = state.maxLives;
     loadStage(0);
     state.mode = 'playing';
   });
 
   ui.retryBtn.addEventListener('click', () => {
     ui.caughtOverlay.classList.add('hidden');
+    state.lives = state.maxLives;
     loadStage(state.stageIdx);
     state.mode = 'playing';
   });
@@ -1138,6 +1202,7 @@
     ui.victoryOverlay.classList.add('hidden');
     state.elapsed = 0;
     state.retries = 0;
+    state.lives = state.maxLives;
     loadStage(0);
     state.mode = 'playing';
   });
