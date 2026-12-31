@@ -147,6 +147,7 @@
     hazards: [],
     prisms: [],
     selectedPrism: null,
+    beamSegments: [],
     exit: null,
     sentries: [],
     viewScale: 1,
@@ -226,6 +227,7 @@
     ui.stage.textContent = `${idx + 1} / ${STAGES.length}`;
     updatePrismsHUD();
     ui.alertBar.style.width = '0%';
+    state.beamSegments = tracePitchBeam();
   }
 
   function updatePrismsHUD() {
@@ -316,6 +318,7 @@
       if (!p.collected && Math.hypot(state.player.x - p.x, state.player.y - p.y) < state.player.r + 12) {
         p.collected = true;
         if (state.selectedPrism === p) state.selectedPrism = null;
+        state.beamSegments = tracePitchBeam();
         sound.playPrism();
         updatePrismsHUD();
       }
@@ -428,9 +431,20 @@
         }
       }
 
+      // Check board edges explicitly (0..WORLD_W, 0..WORLD_H)
+      if (dx > 0) { const t = (WORLD_W - ox) / dx; if (t > 4 && t < bestT) { bestT = t; hitPrism = null; } }
+      if (dx < 0) { const t = (0 - ox) / dx;       if (t > 4 && t < bestT) { bestT = t; hitPrism = null; } }
+      if (dy > 0) { const t = (WORLD_H - oy) / dy; if (t > 4 && t < bestT) { bestT = t; hitPrism = null; } }
+      if (dy < 0) { const t = (0 - oy) / dy;       if (t > 4 && t < bestT) { bestT = t; hitPrism = null; } }
+
       const ex = hitPrism ? hitPrism.x : ox + dx * bestT;
       const ey = hitPrism ? hitPrism.y : oy + dy * bestT;
-      segments.push({ x1: ox, y1: oy, x2: ex, y2: ey, hitPrism: Boolean(hitPrism) });
+      segments.push({
+        x1: ox, y1: oy,
+        x2: ex, y2: ey,
+        bounce: bounce + 1,
+        hitPrism
+      });
 
       if (!hitPrism) break;
       visited.add(hitPrism);
@@ -585,8 +599,8 @@
       ctx.strokeRect(wl.x + 0.75, wl.y + 0.75, wl.w - 1.5, wl.h - 1.5);
     }
 
-    // Mallet Pitch Beam path (live, redirected by prism stalks)
-    const beamSegments = tracePitchBeam();
+    // Mallet Pitch Beam path (live, redirected by prism stalks, stops at walls/edges)
+    const beamSegments = state.beamSegments;
     const defEmitter = STAGES[state.stageIdx].emitter;
     if (beamSegments.length > 0) {
       for (const seg of beamSegments) {
@@ -620,11 +634,18 @@
         ctx.arc(px, py, 3.8, 0, Math.PI * 2);
         ctx.fill();
 
-        // Impact spark dot at wall stop
-        if (!seg.hitPrism) {
+        // Highlight prism hit relay or wall/edge stop spark
+        if (seg.hitPrism) {
+          ctx.strokeStyle = '#fff3b0';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(seg.x2, seg.y2, 16, 0, Math.PI * 2);
+          ctx.stroke();
+          drawLabel(`${seg.bounce}`, seg.x2 + 14, seg.y2 - 14, 'rgba(92, 58, 12, 0.96)', '#fff3b0');
+        } else {
           ctx.fillStyle = '#ffe28a';
           ctx.beginPath();
-          ctx.arc(seg.x2, seg.y2, 5, 0, Math.PI * 2);
+          ctx.arc(seg.x2, seg.y2, 5.5, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -792,6 +813,7 @@
   function rotateSelectedPrism(dir) {
     if (state.mode !== 'playing' || !state.selectedPrism || state.selectedPrism.collected) return;
     state.selectedPrism.angle += dir * (Math.PI / 4); // 45-degree steps
+    state.beamSegments = tracePitchBeam(); // immediately update beam route
     sound.tone(dir > 0 ? 739.99 : 587.33, 0.09, 'triangle', 0.13);
   }
 
