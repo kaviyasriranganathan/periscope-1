@@ -117,7 +117,10 @@
     hud: document.getElementById('hud'),
     controlsBar: document.getElementById('controlsBar'),
     stage: document.getElementById('hudStage'),
-    prisms: document.getElementById('hudPrisms'),
+    goal: document.getElementById('hudGoal'),
+    moves: document.getElementById('hudMoves'),
+    safeTiles: document.getElementById('hudSafeTiles'),
+    dampeners: document.getElementById('hudDampeners'),
     lives: document.getElementById('hudLives'),
     alertBar: document.getElementById('hudAlertBar'),
     time: document.getElementById('hudTime'),
@@ -141,6 +144,7 @@
     stageIdx: 0,
     elapsed: 0,
     retries: 0,
+    moves: 0,
     lives: 3,
     maxLives: 3,
     invuln: 0,
@@ -249,19 +253,32 @@
     });
 
     ui.stage.textContent = `${idx + 1} / ${STAGES.length}`;
+    if (ui.goal) ui.goal.textContent = idx === 0 ? 'Cross to Exit' : 'Dodge & Exit';
     updatePrismsHUD();
     updateLivesHUD();
+    updateMovesHUD();
     ui.alertBar.style.width = '0%';
     refreshBeam();
   }
 
-  function updateLivesHUD() {
-    ui.lives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, state.maxLives - state.lives));
+  function updateMovesHUD() {
+    if (ui.moves) ui.moves.textContent = String(state.moves);
+  }
+
+  function updateDampenersHUD() {
+    if (!ui.dampeners) return;
+    if (state.dampeners.length === 0) {
+      ui.dampeners.textContent = 'None';
+      ui.dampeners.style.color = 'rgba(255, 245, 230, 0.55)';
+    } else {
+      const onCount = state.dampeners.filter(d => d.active).length;
+      ui.dampeners.textContent = `${onCount} / ${state.dampeners.length} ON`;
+      ui.dampeners.style.color = onCount > 0 ? '#d38cff' : '#9ee8d8';
+    }
   }
 
   function updatePrismsHUD() {
-    const got = state.prisms.filter(p => p.collected).length;
-    ui.prisms.textContent = `${got} / ${state.prisms.length}`;
+    // Kept as a no-op if PRISMS pill is replaced by compact HUD
   }
 
   // --- Geometry & LOS ---
@@ -590,9 +607,17 @@
     return safe;
   }
 
+  function updateLivesHUD() {
+    if (ui.lives) {
+      ui.lives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, state.maxLives - state.lives));
+    }
+  }
+
   function refreshBeam() {
     state.beamSegments = tracePitchBeam();
     state.safeTiles = computeSafeTiles(state.beamSegments);
+    if (ui.safeTiles) ui.safeTiles.textContent = String(state.safeTiles.size);
+    updateDampenersHUD();
   }
 
   // --- Render ---
@@ -1114,6 +1139,8 @@
     if (STAGES[state.stageIdx].grid[nr][nc] === '#') return;
     state.player.col = nc;
     state.player.row = nr;
+    state.moves++;
+    updateMovesHUD();
   }
 
   function rotateSelectedPrism(dir) {
@@ -1180,6 +1207,7 @@
     ui.controlsBar.classList.remove('hidden');
     state.elapsed = 0;
     state.retries = 0;
+    state.moves = 0;
     state.lives = state.maxLives;
     loadStage(0);
     state.mode = 'playing';
@@ -1202,6 +1230,7 @@
     ui.victoryOverlay.classList.add('hidden');
     state.elapsed = 0;
     state.retries = 0;
+    state.moves = 0;
     state.lives = state.maxLives;
     loadStage(0);
     state.mode = 'playing';
