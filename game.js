@@ -148,6 +148,7 @@
     prisms: [],
     selectedPrism: null,
     beamSegments: [],
+    safeTiles: new Set(),
     exit: null,
     sentries: [],
     viewScale: 1,
@@ -227,7 +228,7 @@
     ui.stage.textContent = `${idx + 1} / ${STAGES.length}`;
     updatePrismsHUD();
     ui.alertBar.style.width = '0%';
-    state.beamSegments = tracePitchBeam();
+    refreshBeam();
   }
 
   function updatePrismsHUD() {
@@ -318,7 +319,7 @@
       if (!p.collected && Math.hypot(state.player.x - p.x, state.player.y - p.y) < state.player.r + 12) {
         p.collected = true;
         if (state.selectedPrism === p) state.selectedPrism = null;
-        state.beamSegments = tracePitchBeam();
+        refreshBeam();
         sound.playPrism();
         updatePrismsHUD();
       }
@@ -456,6 +457,31 @@
     return segments;
   }
 
+  function computeSafeTiles(segments) {
+    const safe = new Set();
+    const grid = STAGES[state.stageIdx].grid;
+    for (const seg of segments) {
+      const dist = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
+      const steps = Math.max(1, Math.ceil(dist / 8));
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = seg.x1 + (seg.x2 - seg.x1) * u;
+        const y = seg.y1 + (seg.y2 - seg.y1) * u;
+        const c = Math.floor(x / TILE);
+        const r = Math.floor(y / TILE);
+        if (c >= 0 && c < COLS && r >= 0 && r < ROWS && grid[r][c] !== '#') {
+          safe.add(`${c},${r}`);
+        }
+      }
+    }
+    return safe;
+  }
+
+  function refreshBeam() {
+    state.beamSegments = tracePitchBeam();
+    state.safeTiles = computeSafeTiles(state.beamSegments);
+  }
+
   // --- Render ---
   function render() {
     const w = window.innerWidth;
@@ -476,6 +502,22 @@
         ctx.strokeStyle = 'rgba(255, 240, 215, 0.04)';
         ctx.lineWidth = 1;
         ctx.strokeRect(c * TILE + 0.5, r * TILE + 0.5, TILE - 1, TILE - 1);
+
+        // Safe corridor tile reached by the mallet pitch beam
+        if (state.safeTiles.has(`${c},${r}`)) {
+          const tx = c * TILE;
+          const ty = r * TILE;
+          ctx.fillStyle = 'rgba(46, 214, 168, 0.24)';
+          ctx.fillRect(tx + 1, ty + 1, TILE - 2, TILE - 2);
+          ctx.strokeStyle = 'rgba(90, 255, 208, 0.62)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(tx + 3, ty + 3, TILE - 6, TILE - 6);
+          // Subtle corner/center safe-path marker dot
+          ctx.fillStyle = 'rgba(130, 255, 220, 0.72)';
+          ctx.beginPath();
+          ctx.arc(tx + TILE * 0.5, ty + TILE * 0.5, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -813,7 +855,7 @@
   function rotateSelectedPrism(dir) {
     if (state.mode !== 'playing' || !state.selectedPrism || state.selectedPrism.collected) return;
     state.selectedPrism.angle += dir * (Math.PI / 4); // 45-degree steps
-    state.beamSegments = tracePitchBeam(); // immediately update beam route
+    refreshBeam(); // immediately update beam route & safe corridor tiles
     sound.tone(dir > 0 ? 739.99 : 587.33, 0.09, 'triangle', 0.13);
   }
 
