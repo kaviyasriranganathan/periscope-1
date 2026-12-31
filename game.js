@@ -198,7 +198,7 @@
           state.player.x = x + TILE * 0.5;
           state.player.y = y + TILE * 0.5;
         } else if (ch === 'P') {
-          state.prisms.push({ x: x + TILE * 0.5, y: y + TILE * 0.5, collected: false });
+          state.prisms.push({ x: x + TILE * 0.5, y: y + TILE * 0.5, angle: 0, collected: false });
         } else if (ch === 'H') {
           state.hazards.push({ x: x + 6, y: y + 6, w: TILE - 12, h: TILE - 12 });
         } else if (ch === 'E') {
@@ -543,23 +543,35 @@
 
       ctx.save();
       ctx.translate(p.x, p.y - 2 + bob);
+      ctx.rotate(p.angle);
       ctx.shadowColor = isSelected ? '#ffffff' : '#f4a83b';
-      ctx.shadowBlur = isSelected ? 20 : 14;
+      ctx.shadowBlur = isSelected ? 20 : 12;
+
+      // Directional prism mirror bar (clearly shows current orientation)
       ctx.fillStyle = isSelected ? '#fff0a8' : '#ffd56b';
       ctx.strokeStyle = isSelected ? '#26d4ff' : '#fff5d6';
-      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.lineWidth = isSelected ? 2.8 : 2;
       ctx.beginPath();
-      ctx.moveTo(0, -12);
-      ctx.lineTo(11, 0);
-      ctx.lineTo(0, 12);
-      ctx.lineTo(-11, 0);
+      ctx.moveTo(15, 0);
+      ctx.lineTo(-10, -10);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-10, 10);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Forward tip indicator dot
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = isSelected ? '#0e4c64' : '#7a480a';
+      ctx.beginPath();
+      ctx.arc(6, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
 
+      // Compact orientation tag when selected
+      const deg = ((Math.round((p.angle * 180) / Math.PI) % 360) + 360) % 360;
       drawLabel(
-        isSelected ? 'SELECTED' : 'PRISM',
+        isSelected ? `SELECTED ${deg}°` : 'PRISM',
         p.x,
         p.y + 18,
         isSelected ? 'rgba(10, 82, 108, 0.96)' : 'rgba(92, 58, 12, 0.92)',
@@ -651,6 +663,12 @@
     state.player.row = nr;
   }
 
+  function rotateSelectedPrism(dir) {
+    if (state.mode !== 'playing' || !state.selectedPrism || state.selectedPrism.collected) return;
+    state.selectedPrism.angle += dir * (Math.PI / 4); // 45-degree steps
+    sound.tone(dir > 0 ? 739.99 : 587.33, 0.09, 'triangle', 0.13);
+  }
+
   window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
@@ -660,9 +678,11 @@
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') tryMovePlayer(0, 1);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') tryMovePlayer(-1, 0);
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') tryMovePlayer(1, 0);
+    else if (e.code === 'KeyQ') rotateSelectedPrism(-1); // counter-clockwise
+    else if (e.code === 'KeyE') rotateSelectedPrism(1);  // clockwise
   });
 
-  // Responsive click-to-select prism handler
+  // Responsive click-to-select & click-again-to-rotate prism handler
   canvas.addEventListener('pointerdown', (e) => {
     if (state.mode !== 'playing') return;
     sound.unlock();
@@ -681,9 +701,13 @@
       }
     }
 
-    state.selectedPrism = clicked;
-    if (clicked) {
-      sound.tone(659.25, 0.12, 'triangle', 0.14);
+    if (clicked && clicked === state.selectedPrism) {
+      rotateSelectedPrism(1);
+    } else {
+      state.selectedPrism = clicked;
+      if (clicked) {
+        sound.tone(659.25, 0.12, 'triangle', 0.14);
+      }
     }
   });
 
