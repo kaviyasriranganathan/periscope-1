@@ -91,12 +91,12 @@
         '####################',
         '#..P...H...#......E#',
         '#..#..H..U.#...#...#',
-        '#..#...P...#...#.P.#',
+        '#..#...P..D#...#.P.#',
         '#..#..###..#...#...#',
-        '#...H.#P#..H..U....#',
+        '#...H.#P#..H..U.D..#',
         '#..H..#.#..U...#...#',
         '#..#..###..#...#H..#',
-        '#..#...U...#...#H..#',
+        '#..#...U..D#...#H..#',
         '#S.#...P...#...#...#',
         '#..#..H....H..U#...#',
         '####################'
@@ -145,6 +145,7 @@
     walls: [],
     hazards: [],
     unstable: [],
+    dampeners: [],
     prisms: [],
     selectedPrism: null,
     beamSegments: [],
@@ -184,6 +185,7 @@
     state.walls = [];
     state.hazards = [];
     state.unstable = [];
+    state.dampeners = [];
     state.prisms = [];
     state.selectedPrism = null;
     state.exit = null;
@@ -208,6 +210,17 @@
           state.hazards.push({ x: x + 6, y: y + 6, w: TILE - 12, h: TILE - 12 });
         } else if (ch === 'U') {
           state.unstable.push({ c, r, x, y, timer: 2.0, triggered: false, crumbled: false });
+        } else if (ch === 'D') {
+          // Off-beat phase offset based on position so dampeners alternate
+          const idx = state.dampeners.length;
+          state.dampeners.push({
+            c, r,
+            x: x + TILE * 0.5,
+            y: y + TILE * 0.5,
+            period: 3.4,
+            phase: (idx * 1.15) % 3.4,
+            active: false
+          });
         } else if (ch === 'E') {
           state.exit = { x: x + 4, y: y + 4, w: TILE - 8, h: TILE - 8 };
         }
@@ -328,6 +341,20 @@
       }
     }
 
+    // Off-beat pulsing acoustic dampeners (Stage 2)
+    let dampChanged = false;
+    for (const d of state.dampeners) {
+      const t = (state.elapsed + d.phase) % d.period;
+      const shouldBeActive = t < d.period * 0.52;
+      if (shouldBeActive !== d.active) {
+        d.active = shouldBeActive;
+        dampChanged = true;
+      }
+    }
+    if (dampChanged) {
+      refreshBeam();
+    }
+
     // Unstable crumbling floor tiles (2-second countdown when stepped on)
     for (const u of state.unstable) {
       const onTile = state.player.col === u.c && state.player.row === u.r;
@@ -436,6 +463,23 @@
           if (t > 8 && t < bestT) {
             bestT = t;
             hitPrism = p;
+          }
+        }
+      }
+
+      // Check active acoustic dampeners (intercept the beam when active)
+      for (const d of state.dampeners) {
+        if (!d.active) continue;
+        const fx = ox - d.x;
+        const fy = oy - d.y;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - 20 * 20;
+        const disc = b * b - 4 * c;
+        if (disc >= 0) {
+          const t = (-b - Math.sqrt(disc)) * 0.5;
+          if (t > 8 && t < bestT) {
+            bestT = t;
+            hitPrism = null;
           }
         }
       }
@@ -803,6 +847,53 @@
         }
         ctx.restore();
       }
+    }
+
+    // Off-beat Acoustic Dampeners (Stage 2)
+    for (const d of state.dampeners) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      if (d.active) {
+        const p = 0.78 + 0.22 * Math.sin(state.pulse * 3);
+        ctx.shadowColor = '#b45cff';
+        ctx.shadowBlur = 18 * p;
+        ctx.fillStyle = 'rgba(130, 50, 210, 0.45)';
+        ctx.strokeStyle = '#d38cff';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Wave-cancel bars icon
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#f3d9ff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-7, -7);
+        ctx.lineTo(7, 7);
+        ctx.moveTo(7, -7);
+        ctx.lineTo(-7, 7);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(70, 45, 95, 0.22)';
+        ctx.strokeStyle = 'rgba(180, 120, 230, 0.42)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawLabel(
+        d.active ? 'DAMP ON' : 'OFF',
+        d.x,
+        d.y + 21,
+        d.active ? 'rgba(66, 20, 108, 0.95)' : 'rgba(42, 28, 56, 0.85)',
+        d.active ? '#f0d6ff' : '#bda0d9'
+      );
     }
 
     // Beam Emitter node on chamber wall
