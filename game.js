@@ -404,42 +404,40 @@
     ctx.translate(state.offsetX, state.offsetY);
     ctx.scale(state.viewScale, state.viewScale);
 
-    // Walkable floor grid
+    // Walkable floor grid (calm low-contrast espresso so active elements pop)
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? '#2f2018' : '#291b14';
+        const isEven = (r + c) % 2 === 0;
+        ctx.fillStyle = isEven ? '#2c231e' : '#251d19';
         ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+        ctx.strokeStyle = 'rgba(255, 240, 215, 0.04)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c * TILE + 0.5, r * TILE + 0.5, TILE - 1, TILE - 1);
       }
     }
 
-    // Hazards (danger tiles)
-    const hPulse = 0.7 + 0.3 * Math.sin(state.pulse * 1.6);
-    for (const hz of state.hazards) {
+    // Subtle helper to draw crisp pill labels that stay readable over cones
+    function drawLabel(text, x, y, bgColor, textColor) {
       ctx.save();
-      ctx.fillStyle = `rgba(240, 110, 94, ${0.22 * hPulse})`;
-      ctx.strokeStyle = `rgba(240, 110, 94, ${0.75 * hPulse})`;
-      ctx.lineWidth = 2;
+      ctx.font = '800 9px "Segoe UI", system-ui, sans-serif';
+      const tw = ctx.measureText(text).width;
+      const pw = tw + 8;
+      const ph = 13;
+      ctx.fillStyle = bgColor;
       ctx.beginPath();
-      ctx.roundRect(hz.x, hz.y, hz.w, hz.h, 6);
+      ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 4);
       ctx.fill();
-      ctx.stroke();
-
-      // Warning X / spikes
-      ctx.strokeStyle = '#f06e5e';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(hz.x + 8, hz.y + 8);
-      ctx.lineTo(hz.x + hz.w - 8, hz.y + hz.h - 8);
-      ctx.moveTo(hz.x + hz.w - 8, hz.y + 8);
-      ctx.lineTo(hz.x + 8, hz.y + hz.h - 8);
-      ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 0.5);
       ctx.restore();
     }
 
-    // Patrol paths
+    // Patrol paths (dashed amber route lines)
     ctx.save();
-    ctx.setLineDash([6, 8]);
-    ctx.strokeStyle = 'rgba(244, 168, 59, 0.16)';
+    ctx.setLineDash([5, 7]);
+    ctx.strokeStyle = 'rgba(244, 168, 59, 0.28)';
     ctx.lineWidth = 2;
     for (const s of state.sentries) {
       ctx.beginPath();
@@ -449,30 +447,7 @@
     }
     ctx.restore();
 
-    // Exit tile
-    if (state.exit) {
-      const ex = state.exit;
-      const glow = 0.65 + 0.35 * Math.sin(state.pulse);
-      ctx.save();
-      ctx.shadowColor = '#3ec6b8';
-      ctx.shadowBlur = 20 * glow;
-      ctx.fillStyle = 'rgba(62, 198, 184, 0.3)';
-      ctx.strokeStyle = '#3ec6b8';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(ex.x, ex.y, ex.w, ex.h, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#e7fffa';
-      ctx.font = '800 10px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('EXIT', ex.x + ex.w / 2, ex.y + ex.h / 2);
-      ctx.restore();
-    }
-
-    // Sentry vision cones
+    // Sentry vision cones (drawn under walls, entities, and labels)
     for (const s of state.sentries) {
       const sees = canSentrySeePlayer(s);
       ctx.save();
@@ -480,77 +455,169 @@
       ctx.moveTo(s.x, s.y);
       ctx.arc(s.x, s.y, s.range, s.angle - s.fov / 2, s.angle + s.fov / 2);
       ctx.closePath();
-      ctx.fillStyle = sees ? 'rgba(240, 110, 94, 0.34)' : 'rgba(244, 168, 59, 0.19)';
+      ctx.fillStyle = sees ? 'rgba(255, 72, 66, 0.30)' : 'rgba(244, 180, 50, 0.16)';
       ctx.fill();
-      ctx.strokeStyle = sees ? 'rgba(240, 110, 94, 0.72)' : 'rgba(244, 168, 59, 0.45)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = sees ? 'rgba(255, 92, 86, 0.85)' : 'rgba(244, 180, 50, 0.55)';
+      ctx.lineWidth = sees ? 2.2 : 1.5;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Walls
-    for (const wl of state.walls) {
-      ctx.fillStyle = '#533524';
-      ctx.fillRect(wl.x, wl.y, wl.w, wl.h);
-      ctx.strokeStyle = '#8b5a3c';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(wl.x + 1, wl.y + 1, wl.w - 2, wl.h - 2);
+    // Hazards (distinct red warning plates with diagonal caution icon & TRAP label)
+    const hPulse = 0.78 + 0.22 * Math.sin(state.pulse * 1.8);
+    for (const hz of state.hazards) {
+      const hcx = hz.x + hz.w / 2;
+      const hcy = hz.y + hz.h / 2;
+      ctx.save();
+      ctx.fillStyle = `rgba(180, 38, 38, ${0.42 * hPulse})`;
+      ctx.strokeStyle = '#ff5c5c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(hz.x, hz.y, hz.w, hz.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bold X hazard symbol
+      ctx.strokeStyle = '#ffd1d1';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hcx - 8, hcy - 9);
+      ctx.lineTo(hcx + 8, hcy + 5);
+      ctx.moveTo(hcx + 8, hcy - 9);
+      ctx.lineTo(hcx - 8, hcy + 5);
+      ctx.stroke();
+      ctx.restore();
+
+      drawLabel('TRAP', hcx, hz.y + hz.h - 6, 'rgba(90, 14, 14, 0.92)', '#ffd6d6');
     }
 
-    // Prisms (diamond crystals)
+    // Exit tile (emerald archway with glowing border & EXIT label)
+    if (state.exit) {
+      const ex = state.exit;
+      const ecx = ex.x + ex.w / 2;
+      const ecy = ex.y + ex.h / 2;
+      const glow = 0.65 + 0.35 * Math.sin(state.pulse);
+      ctx.save();
+      ctx.shadowColor = '#2ee6b6';
+      ctx.shadowBlur = 22 * glow;
+      ctx.fillStyle = 'rgba(20, 120, 96, 0.65)';
+      ctx.strokeStyle = '#52ffd0';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(ex.x, ex.y, ex.w, ex.h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Upward/right exit chevron
+      ctx.strokeStyle = '#e7fffa';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ecx - 5, ecy - 10);
+      ctx.lineTo(ecx + 4, ecy - 3);
+      ctx.lineTo(ecx - 5, ecy + 4);
+      ctx.stroke();
+      ctx.restore();
+
+      drawLabel('EXIT', ecx, ex.y + ex.h - 7, 'rgba(10, 74, 58, 0.95)', '#d9fff5');
+    }
+
+    // Walls (raised beveled blocks so corridors read instantly)
+    for (const wl of state.walls) {
+      ctx.fillStyle = '#4e3528';
+      ctx.fillRect(wl.x, wl.y, wl.w, wl.h);
+      // Top bevel highlight
+      ctx.fillStyle = '#6b4937';
+      ctx.fillRect(wl.x + 2, wl.y + 2, wl.w - 4, wl.h - 8);
+      // Crisp border
+      ctx.strokeStyle = '#8e634b';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(wl.x + 0.75, wl.y + 0.75, wl.w - 1.5, wl.h - 1.5);
+    }
+
+    // Prisms (bright amber diamond crystals with PRISM label)
     for (const p of state.prisms) {
       if (p.collected) continue;
-      const bob = Math.sin(state.pulse * 1.3 + p.x) * 2.5;
+      const bob = Math.sin(state.pulse * 1.3 + p.x) * 2;
       ctx.save();
-      ctx.translate(p.x, p.y + bob);
+      ctx.translate(p.x, p.y - 2 + bob);
       ctx.shadowColor = '#f4a83b';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = '#fbd286';
-      ctx.strokeStyle = '#f4a83b';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffd56b';
+      ctx.strokeStyle = '#fff5d6';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(0, 11);
-      ctx.lineTo(-10, 0);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(-11, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+
+      drawLabel('PRISM', p.x, p.y + 18, 'rgba(92, 58, 12, 0.92)', '#ffe6a3');
     }
 
-    // Sentries
+    // Sentries (directional crimson chevron/shield bots with SENTRY label)
     for (const s of state.sentries) {
+      const sees = canSentrySeePlayer(s);
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
-      ctx.fillStyle = '#f06e5e';
+      ctx.shadowColor = sees ? '#ff3b3b' : '#f06e5e';
+      ctx.shadowBlur = sees ? 18 : 8;
+      ctx.fillStyle = sees ? '#ff3b3b' : '#d9483b';
       ctx.strokeStyle = '#fff5e6';
       ctx.lineWidth = 2;
+      // Distinct pointed triangular sentry hull
       ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.moveTo(16, 0);
+      ctx.lineTo(-12, -12);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-12, 12);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#fbd286';
+      // Glowing front sensor eye
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff2a6';
       ctx.beginPath();
-      ctx.arc(9, 0, 4.5, 0, Math.PI * 2);
+      ctx.arc(6, 0, 3.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      drawLabel(
+        sees ? 'ALERT!' : 'SENTRY',
+        s.x,
+        s.y - 22,
+        sees ? 'rgba(180, 18, 18, 0.96)' : 'rgba(90, 22, 18, 0.92)',
+        sees ? '#ffffff' : '#ffd2c9'
+      );
     }
 
-    // Player
+    // Player (distinct bright cyan circle with double ring & YOU label)
     ctx.save();
     ctx.translate(state.player.x, state.player.y);
     ctx.shadowColor = '#3ec6b8';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#3ec6b8';
-    ctx.strokeStyle = '#fff5e6';
-    ctx.lineWidth = 2.5;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#26d4ff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.arc(0, 0, state.player.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    // Inner core dot
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#e8fbff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
+
+    drawLabel('YOU', state.player.x, state.player.y - 22, 'rgba(10, 68, 88, 0.94)', '#dcf8ff');
 
     ctx.restore();
   }
