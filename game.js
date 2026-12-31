@@ -65,6 +65,7 @@
   const STAGES = [
     {
       name: 'Stage 1: Outer Gallery',
+      emitter: { c: 0.5, r: 2.5, angle: 0 },
       grid: [
         '####################',
         '#..P...#...........#',
@@ -86,6 +87,7 @@
     },
     {
       name: 'Stage 2: Inner Sanctum',
+      emitter: { c: 0.5, r: 1.5, angle: 0 },
       grid: [
         '####################',
         '#..P.......#......E#',
@@ -378,6 +380,68 @@
     }
   }
 
+  function tracePitchBeam() {
+    const def = STAGES[state.stageIdx];
+    if (!def.emitter) return [];
+    const segments = [];
+    let ox = def.emitter.c * TILE;
+    let oy = def.emitter.r * TILE;
+    let angle = def.emitter.angle;
+    const visited = new Set();
+
+    for (let bounce = 0; bounce < 8; bounce++) {
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      let bestT = 1200;
+      let hitPrism = null;
+
+      // Check prism stalks
+      for (const p of state.prisms) {
+        if (p.collected || visited.has(p)) continue;
+        const fx = ox - p.x;
+        const fy = oy - p.y;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - 18 * 18;
+        const disc = b * b - 4 * c;
+        if (disc >= 0) {
+          const t = (-b - Math.sqrt(disc)) * 0.5;
+          if (t > 8 && t < bestT) {
+            bestT = t;
+            hitPrism = p;
+          }
+        }
+      }
+
+      // Check walls (skip the emitter's own outer edge at t < 16)
+      for (const w of state.walls) {
+        const invX = dx !== 0 ? 1 / dx : 1e9;
+        const invY = dy !== 0 ? 1 / dy : 1e9;
+        const t1 = (w.x - ox) * invX;
+        const t2 = (w.x + w.w - ox) * invX;
+        const t3 = (w.y - oy) * invY;
+        const t4 = (w.y + w.h - oy) * invY;
+        const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+        const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+        if (tmax >= 0 && tmin <= tmax && tmin > 16 && tmin < bestT) {
+          bestT = tmin;
+          hitPrism = null;
+        }
+      }
+
+      const ex = hitPrism ? hitPrism.x : ox + dx * bestT;
+      const ey = hitPrism ? hitPrism.y : oy + dy * bestT;
+      segments.push({ x1: ox, y1: oy, x2: ex, y2: ey, hitPrism: Boolean(hitPrism) });
+
+      if (!hitPrism) break;
+      visited.add(hitPrism);
+      ox = hitPrism.x;
+      oy = hitPrism.y;
+      angle = hitPrism.angle;
+    }
+
+    return segments;
+  }
+
   // --- Render ---
   function render() {
     const w = window.innerWidth;
@@ -519,6 +583,68 @@
       ctx.strokeStyle = '#8e634b';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(wl.x + 0.75, wl.y + 0.75, wl.w - 1.5, wl.h - 1.5);
+    }
+
+    // Mallet Pitch Beam path (live, redirected by prism stalks)
+    const beamSegments = tracePitchBeam();
+    const defEmitter = STAGES[state.stageIdx].emitter;
+    if (beamSegments.length > 0) {
+      for (const seg of beamSegments) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        // Outer amber glow
+        ctx.strokeStyle = 'rgba(255, 196, 61, 0.72)';
+        ctx.shadowColor = '#ffb72b';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Crisp bright white-gold core
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#fff9df';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Animated traveling pulse bead along the beam
+        const t = (state.pulse * 0.55) % 1;
+        const px = seg.x1 + (seg.x2 - seg.x1) * t;
+        const py = seg.y1 + (seg.y2 - seg.y1) * t;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Impact spark dot at wall stop
+        if (!seg.hitPrism) {
+          ctx.fillStyle = '#ffe28a';
+          ctx.beginPath();
+          ctx.arc(seg.x2, seg.y2, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Beam Emitter node on chamber wall
+    if (defEmitter) {
+      const ex = defEmitter.c * TILE;
+      const ey = defEmitter.r * TILE;
+      ctx.save();
+      ctx.fillStyle = '#f4a83b';
+      ctx.strokeStyle = '#fff5e6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawLabel('BEAM', ex + 4, ey - 18, 'rgba(92, 58, 12, 0.94)', '#ffe6a3');
     }
 
     // Prisms (bright amber diamond crystals with PRISM label & selection highlight)
