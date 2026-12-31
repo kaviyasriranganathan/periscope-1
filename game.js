@@ -90,15 +90,15 @@
       grid: [
         '####################',
         '#..P...H...#......E#',
-        '#..#..H....#...#...#',
+        '#..#..H..U.#...#...#',
         '#..#...P...#...#.P.#',
         '#..#..###..#...#...#',
-        '#...H.#P#..H.......#',
-        '#..H..#.#......#...#',
+        '#...H.#P#..H..U....#',
+        '#..H..#.#..U...#...#',
         '#..#..###..#...#H..#',
-        '#..#.......#...#H..#',
+        '#..#...U...#...#H..#',
         '#S.#...P...#...#...#',
-        '#..#..H....H...#...#',
+        '#..#..H....H..U#...#',
         '####################'
       ],
       sentries: [
@@ -144,6 +144,7 @@
     player: { col: 1, row: 5, x: 72, y: 264, r: 14 },
     walls: [],
     hazards: [],
+    unstable: [],
     prisms: [],
     selectedPrism: null,
     beamSegments: [],
@@ -182,6 +183,7 @@
     const def = STAGES[idx];
     state.walls = [];
     state.hazards = [];
+    state.unstable = [];
     state.prisms = [];
     state.selectedPrism = null;
     state.exit = null;
@@ -204,6 +206,8 @@
           state.prisms.push({ x: x + TILE * 0.5, y: y + TILE * 0.5, angle: 0, collected: false });
         } else if (ch === 'H') {
           state.hazards.push({ x: x + 6, y: y + 6, w: TILE - 12, h: TILE - 12 });
+        } else if (ch === 'U') {
+          state.unstable.push({ c, r, x, y, timer: 2.0, triggered: false, crumbled: false });
         } else if (ch === 'E') {
           state.exit = { x: x + 4, y: y + 4, w: TILE - 8, h: TILE - 8 };
         }
@@ -321,6 +325,27 @@
         refreshBeam();
         sound.playPrism();
         updatePrismsHUD();
+      }
+    }
+
+    // Unstable crumbling floor tiles (2-second countdown when stepped on)
+    for (const u of state.unstable) {
+      const onTile = state.player.col === u.c && state.player.row === u.r;
+      if (onTile && !u.triggered && !u.crumbled) {
+        u.triggered = true;
+        sound.tone(320, 0.1, 'triangle', 0.12);
+      }
+      if (u.triggered && !u.crumbled) {
+        u.timer -= dt;
+        if (u.timer <= 0) {
+          u.timer = 0;
+          u.crumbled = true;
+          sound.tone(130, 0.25, 'sawtooth', 0.13);
+        }
+      }
+      if (u.crumbled && onTile) {
+        failStage();
+        return;
       }
     }
 
@@ -571,6 +596,51 @@
       ctx.strokeStyle = sees ? 'rgba(255, 92, 86, 0.85)' : 'rgba(244, 180, 50, 0.55)';
       ctx.lineWidth = sees ? 2.2 : 1.5;
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Unstable crumbling tiles (Stage 2)
+    for (const u of state.unstable) {
+      const ucx = u.x + TILE * 0.5;
+      const ucy = u.y + TILE * 0.5;
+      ctx.save();
+      if (u.crumbled) {
+        // Collapsed dark pit
+        ctx.fillStyle = '#0d0806';
+        ctx.fillRect(u.x + 2, u.y + 2, TILE - 4, TILE - 4);
+        ctx.strokeStyle = 'rgba(240, 110, 94, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(u.x + 3, u.y + 3, TILE - 6, TILE - 6);
+        drawLabel('BROKEN', ucx, ucy, 'rgba(30, 12, 10, 0.92)', '#f06e5e');
+      } else {
+        const ratio = u.triggered ? Math.max(0, u.timer / 2.0) : 1;
+        const shake = u.triggered ? (Math.sin(state.pulse * 12) * 1.5) : 0;
+        ctx.translate(shake, 0);
+        ctx.fillStyle = u.triggered
+          ? `rgba(244, 130, 40, ${0.42 + 0.25 * (1 - ratio)})`
+          : 'rgba(180, 130, 60, 0.25)';
+        ctx.strokeStyle = u.triggered ? '#ff944d' : '#c9974c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(u.x + 3, u.y + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Crack lines
+        ctx.strokeStyle = u.triggered ? '#fff0d0' : 'rgba(255, 224, 160, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(u.x + 10, u.y + 10);
+        ctx.lineTo(ucx, ucy - 2);
+        ctx.lineTo(u.x + TILE - 10, u.y + 12);
+        ctx.moveTo(ucx, ucy - 2);
+        ctx.lineTo(u.x + TILE - 14, u.y + TILE - 10);
+        ctx.stroke();
+
+        const lbl = u.triggered ? `${u.timer.toFixed(1)}s` : 'CRACKED';
+        drawLabel(lbl, ucx, u.y + TILE - 7, 'rgba(72, 38, 10, 0.94)', '#ffe6b0');
+      }
       ctx.restore();
     }
 
