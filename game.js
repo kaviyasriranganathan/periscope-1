@@ -124,6 +124,7 @@
     lives: document.getElementById('hudLives'),
     alertBar: document.getElementById('hudAlertBar'),
     time: document.getElementById('hudTime'),
+    restartStageBtn: document.getElementById('restartStageBtn'),
     muteBtn: document.getElementById('muteBtn'),
     startOverlay: document.getElementById('startOverlay'),
     caughtOverlay: document.getElementById('caughtOverlay'),
@@ -1161,7 +1162,16 @@
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') tryMovePlayer(1, 0);
     else if (e.code === 'KeyQ') rotateSelectedPrism(-1); // counter-clockwise
     else if (e.code === 'KeyE') rotateSelectedPrism(1);  // clockwise
+    else if (e.code === 'KeyR') restartCurrentStage();
   });
+
+  function restartCurrentStage() {
+    if (state.mode !== 'playing' && state.mode !== 'caught') return;
+    ui.caughtOverlay.classList.add('hidden');
+    state.lives = state.maxLives;
+    loadStage(state.stageIdx);
+    state.mode = 'playing';
+  }
 
   // Responsive click-to-select & click-again-to-rotate prism handler
   canvas.addEventListener('pointerdown', (e) => {
@@ -1193,6 +1203,11 @@
   });
 
   window.addEventListener('resize', resize);
+
+  ui.restartStageBtn.addEventListener('click', () => {
+    sound.unlock();
+    restartCurrentStage();
+  });
 
   ui.muteBtn.addEventListener('click', () => {
     const muted = sound.toggle();
