@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Marimba Periscope</title>
+  <title>Marimba Periscope — Chamber Stealth</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,140 +14,97 @@
     <header id="hud" class="hidden">
       <div class="hud-group">
         <div class="pill">
-          <span class="pill-label">MOVEMENT</span>
-          <span id="hudMovement" class="pill-value">1</span>
+          <span class="pill-label">STAGE</span>
+          <span id="hudStage" class="pill-value accent-amber">1 / 2</span>
         </div>
         <div class="pill">
-          <span class="pill-label">♪ RESONANCE</span>
-          <span id="hudResonance" class="pill-value accent-amber">60</span>
-        </div>
-        <div class="pill">
-          <span class="pill-label">COMBO</span>
-          <span id="hudCombo" class="pill-value accent-teal">x1</span>
-        </div>
-      </div>
-
-      <div class="hud-center">
-        <div class="harmony-wrap">
-          <div class="harmony-meta">
-            <span>HARMONY</span>
-            <span id="hudHarmonyText">0 / 120</span>
-          </div>
-          <div class="bar-track">
-            <div id="hudHarmonyBar" class="bar-fill harmony-fill"></div>
-          </div>
+          <span class="pill-label">GOAL</span>
+          <span id="hudGoal" class="pill-value">Reach the Exit</span>
         </div>
       </div>
 
       <div class="hud-group">
-        <div class="pill tempo-pill">
-          <span class="pill-label">TEMPO</span>
-          <span id="hudTimer" class="pill-value">75s</span>
+        <div class="pill">
+          <span class="pill-label">ALERT</span>
+          <div class="alert-track">
+            <div id="hudAlertBar" class="alert-fill"></div>
+          </div>
         </div>
         <div class="pill">
-          <span class="pill-label">ENERGY</span>
-          <div class="energy-track">
-            <div id="hudEnergyBar" class="bar-fill energy-fill"></div>
-          </div>
+          <span class="pill-label">TIME</span>
+          <span id="hudTime" class="pill-value">0s</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">♪</button>
       </div>
     </header>
 
-    <!-- Bottom Build Palette -->
-    <footer id="palette" class="hidden">
-      <div class="palette-inner">
-        <button class="tool-btn active" data-tool="aim" title="Aim & Rotate Stalks (1)">
-          <span class="tool-icon">◎</span>
-          <span class="tool-name">Aim / Rotate</span>
-          <span class="tool-cost">Free</span>
-        </button>
-        <button class="tool-btn" data-tool="mirror" title="Redirect Beam (2)">
-          <span class="tool-icon icon-mirror">╱</span>
-          <span class="tool-name">Mirror Stalk</span>
-          <span class="tool-cost">20 ♪</span>
-        </button>
-        <button class="tool-btn" data-tool="split" title="Split Beam into Two (3)">
-          <span class="tool-icon icon-split">⑂</span>
-          <span class="tool-name">Split Stalk</span>
-          <span class="tool-cost">40 ♪</span>
-        </button>
-        <button class="tool-btn" data-tool="amp" title="Double Beam Value (4)">
-          <span class="tool-icon icon-amp">✦</span>
-          <span class="tool-name">Amp Stalk</span>
-          <span class="tool-cost">55 ♪</span>
-        </button>
-        <div class="palette-divider"></div>
-        <button id="pulseBtn" class="action-btn" title="Fire Mallet Beam (Space)">
-          PULSE <span class="key-hint">SPACE</span>
-        </button>
-        <button id="autoBtn" class="toggle-btn" title="Toggle Auto-Pulse">
-          AUTO: OFF
-        </button>
-      </div>
+    <!-- Bottom Controls Hint -->
+    <footer id="controlsBar" class="hidden">
+      <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+      <span class="dot">•</span>
+      <span><kbd>Shift</kbd> Sneak (Slower)</span>
+      <span class="dot">•</span>
+      <span>Avoid sentry cones &amp; reach the glowing Exit</span>
     </footer>
 
     <!-- Start Overlay -->
     <div id="startOverlay" class="overlay">
       <div class="modal">
-        <div class="badge">PERCUSSION AMPHITHEATER</div>
+        <div class="badge">2-STAGE STEALTH CHAMBER</div>
         <h1>Marimba Periscope</h1>
         <p class="subtitle">
-          Guide your mallet pitch beam through prism stalks across the curved amphitheater.
-          Chain bounces into marimba resonators to harvest Resonance and fill the Harmony meter.
+          Navigate the acoustic chambers, watch the patrolling sentries' vision cones,
+          and find a safe route behind the pillars to reach the Exit. Complete both stages to win.
         </p>
         <div class="tips-grid">
-          <div class="tip"><strong>Aim</strong><span>Move cursor to sweep the periscope</span></div>
-          <div class="tip"><strong>Place</strong><span>Pick a stalk &amp; click any stone socket</span></div>
-          <div class="tip"><strong>Rotate</strong><span>Click a stalk to turn its prism face</span></div>
-          <div class="tip"><strong>Pulse</strong><span>Click stage or press Space to fire</span></div>
+          <div class="tip"><strong>Goal</strong><span>Reach the glowing green Exit door in both stages</span></div>
+          <div class="tip"><strong>Sentries</strong><span>Stay out of their sweeping amber vision cones</span></div>
+          <div class="tip"><strong>Cover</strong><span>Pillars block both movement and sentry sightlines</span></div>
+          <div class="tip"><strong>Controls</strong><span>WASD / Arrow keys to move, Shift to sneak</span></div>
         </div>
-        <button id="startBtn" class="primary-btn">Enter the Amphitheater</button>
+        <button id="startBtn" class="primary-btn">Enter Stage 1</button>
       </div>
     </div>
 
-    <!-- Movement Clear Overlay -->
-    <div id="clearOverlay" class="overlay hidden">
+    <!-- Caught Overlay -->
+    <div id="caughtOverlay" class="overlay hidden">
       <div class="modal">
-        <div class="badge">MOVEMENT COMPLETE</div>
-        <h2 id="clearTitle">Harmony Achieved!</h2>
-        <p id="clearSubtitle" class="subtitle"></p>
+        <div class="badge badge-warn">SPOTTED</div>
+        <h2>Caught by a Sentry</h2>
+        <p class="subtitle">A patrolling sentry spotted you in the chamber. Watch their patrol rhythm and slip behind the pillars.</p>
+        <button id="retryBtn" class="primary-btn">Retry Stage</button>
+      </div>
+    </div>
+
+    <!-- Stage Clear Overlay -->
+    <div id="stageClearOverlay" class="overlay hidden">
+      <div class="modal">
+        <div class="badge">STAGE 1 CLEAR</div>
+        <h2>Exit Reached!</h2>
+        <p class="subtitle">One chamber down. Stage 2 has tighter corridors and faster patrolling sentries.</p>
+        <button id="nextStageBtn" class="primary-btn">Enter Stage 2</button>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="modal">
+        <div class="badge badge-win">VICTORY</div>
+        <h2>Both Stages Complete!</h2>
+        <p id="victorySubtitle" class="subtitle"></p>
         <div class="stats-row">
           <div class="stat-box">
-            <span class="stat-num" id="clearBonus">+35 ♪</span>
-            <span class="stat-lbl">Bonus Resonance</span>
+            <span class="stat-num" id="victoryTime">0s</span>
+            <span class="stat-lbl">Total Time</span>
           </div>
           <div class="stat-box">
-            <span class="stat-num" id="clearBestChain">4</span>
-            <span class="stat-lbl">Best Chain</span>
+            <span class="stat-num" id="victorySpotted">0</span>
+            <span class="stat-lbl">Retries</span>
           </div>
         </div>
-        <button id="nextBtn" class="primary-btn">Next Movement</button>
+        <button id="playAgainBtn" class="primary-btn">Play Again</button>
       </div>
     </div>
-
-    <!-- Game Over Overlay -->
-    <div id="overOverlay" class="overlay hidden">
-      <div class="modal">
-        <div class="badge badge-warn">TEMPO FADED</div>
-        <h2>Encore Ready</h2>
-        <p id="overSubtitle" class="subtitle"></p>
-        <div class="stats-row">
-          <div class="stat-box">
-            <span class="stat-num" id="overMovement">1</span>
-            <span class="stat-lbl">Movement</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-num" id="overHarmony">0</span>
-            <span class="stat-lbl">Total Harmony</span>
-          </div>
-        </div>
-        <button id="restartBtn" class="primary-btn">Play Again</button>
-      </div>
-    </div>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="toast hidden"></div>
   </div>
 
   <script src="game.js"></script>
