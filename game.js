@@ -144,6 +144,7 @@
     walls: [],
     hazards: [],
     prisms: [],
+    selectedPrism: null,
     exit: null,
     sentries: [],
     viewScale: 1,
@@ -179,6 +180,7 @@
     state.walls = [];
     state.hazards = [];
     state.prisms = [];
+    state.selectedPrism = null;
     state.exit = null;
     state.alert = 0;
 
@@ -311,6 +313,7 @@
     for (const p of state.prisms) {
       if (!p.collected && Math.hypot(state.player.x - p.x, state.player.y - p.y) < state.player.r + 12) {
         p.collected = true;
+        if (state.selectedPrism === p) state.selectedPrism = null;
         sound.playPrism();
         updatePrismsHUD();
       }
@@ -518,17 +521,33 @@
       ctx.strokeRect(wl.x + 0.75, wl.y + 0.75, wl.w - 1.5, wl.h - 1.5);
     }
 
-    // Prisms (bright amber diamond crystals with PRISM label)
+    // Prisms (bright amber diamond crystals with PRISM label & selection highlight)
     for (const p of state.prisms) {
       if (p.collected) continue;
+      const isSelected = state.selectedPrism === p;
       const bob = Math.sin(state.pulse * 1.3 + p.x) * 2;
+
+      if (isSelected) {
+        ctx.save();
+        ctx.translate(p.x, p.y - 2 + bob);
+        // Outer pulsing selection halo
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.rotate(state.pulse * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, 20 + Math.sin(state.pulse * 2) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(p.x, p.y - 2 + bob);
-      ctx.shadowColor = '#f4a83b';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#ffd56b';
-      ctx.strokeStyle = '#fff5d6';
-      ctx.lineWidth = 2;
+      ctx.shadowColor = isSelected ? '#ffffff' : '#f4a83b';
+      ctx.shadowBlur = isSelected ? 20 : 14;
+      ctx.fillStyle = isSelected ? '#fff0a8' : '#ffd56b';
+      ctx.strokeStyle = isSelected ? '#26d4ff' : '#fff5d6';
+      ctx.lineWidth = isSelected ? 3 : 2;
       ctx.beginPath();
       ctx.moveTo(0, -12);
       ctx.lineTo(11, 0);
@@ -539,7 +558,13 @@
       ctx.stroke();
       ctx.restore();
 
-      drawLabel('PRISM', p.x, p.y + 18, 'rgba(92, 58, 12, 0.92)', '#ffe6a3');
+      drawLabel(
+        isSelected ? 'SELECTED' : 'PRISM',
+        p.x,
+        p.y + 18,
+        isSelected ? 'rgba(10, 82, 108, 0.96)' : 'rgba(92, 58, 12, 0.92)',
+        isSelected ? '#e8fbff' : '#ffe6a3'
+      );
     }
 
     // Sentries (directional crimson chevron/shield bots with SENTRY label)
@@ -635,6 +660,31 @@
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') tryMovePlayer(0, 1);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') tryMovePlayer(-1, 0);
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') tryMovePlayer(1, 0);
+  });
+
+  // Responsive click-to-select prism handler
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.mode !== 'playing') return;
+    sound.unlock();
+    const rect = canvas.getBoundingClientRect();
+    const wx = (e.clientX - rect.left - state.offsetX) / state.viewScale;
+    const wy = (e.clientY - rect.top - state.offsetY) / state.viewScale;
+
+    let clicked = null;
+    let bestDist = TILE * 0.65;
+    for (const p of state.prisms) {
+      if (p.collected) continue;
+      const d = Math.hypot(wx - p.x, wy - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        clicked = p;
+      }
+    }
+
+    state.selectedPrism = clicked;
+    if (clicked) {
+      sound.tone(659.25, 0.12, 'triangle', 0.14);
+    }
   });
 
   window.addEventListener('resize', resize);
