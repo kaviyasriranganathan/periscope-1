@@ -140,13 +140,12 @@
     elapsed: 0,
     retries: 0,
     alert: 0,
-    player: { x: 72, y: 264, r: 14, speed: 190 },
+    player: { col: 1, row: 5, x: 72, y: 264, r: 14 },
     walls: [],
     hazards: [],
     prisms: [],
     exit: null,
     sentries: [],
-    keys: new Set(),
     viewScale: 1,
     offsetX: 0,
     offsetY: 0,
@@ -192,6 +191,8 @@
         if (ch === '#') {
           state.walls.push({ x, y, w: TILE, h: TILE });
         } else if (ch === 'S') {
+          state.player.col = c;
+          state.player.row = r;
           state.player.x = x + TILE * 0.5;
           state.player.y = y + TILE * 0.5;
         } else if (ch === 'P') {
@@ -300,30 +301,11 @@
     state.elapsed += dt;
     ui.time.textContent = `${Math.floor(state.elapsed)}s`;
 
-    // Player movement
-    let mx = 0;
-    let my = 0;
-    if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) my -= 1;
-    if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) my += 1;
-    if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) mx -= 1;
-    if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) mx += 1;
-
-    if (mx !== 0 || my !== 0) {
-      const len = Math.hypot(mx, my);
-      const sneak = state.keys.has('ShiftLeft') || state.keys.has('ShiftRight');
-      const spd = state.player.speed * (sneak ? 0.55 : 1);
-      const vx = (mx / len) * spd * dt;
-      const vy = (my / len) * spd * dt;
-
-      const tryX = state.player.x + vx;
-      if (!state.walls.some(w => circleRectCollide(tryX, state.player.y, state.player.r, w))) {
-        state.player.x = tryX;
-      }
-      const tryY = state.player.y + vy;
-      if (!state.walls.some(w => circleRectCollide(state.player.x, tryY, state.player.r, w))) {
-        state.player.y = tryY;
-      }
-    }
+    // Smoothly snap player visual position to current tile center
+    const targetX = state.player.col * TILE + TILE * 0.5;
+    const targetY = state.player.row * TILE + TILE * 0.5;
+    state.player.x += (targetX - state.player.x) * Math.min(1, dt * 18);
+    state.player.y += (targetY - state.player.y) * Math.min(1, dt * 18);
 
     // Prisms pickup
     for (const p of state.prisms) {
@@ -632,15 +614,27 @@
     requestAnimationFrame(loop);
   }
 
+  function tryMovePlayer(dc, dr) {
+    if (state.mode !== 'playing') return;
+    const nc = state.player.col + dc;
+    const nr = state.player.row + dr;
+    // Prevent moving beyond board edges
+    if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) return;
+    // Prevent moving through walls
+    if (STAGES[state.stageIdx].grid[nr][nc] === '#') return;
+    state.player.col = nc;
+    state.player.row = nr;
+  }
+
   window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
-    state.keys.add(e.code);
-  });
-
-  window.addEventListener('keyup', (e) => {
-    state.keys.delete(e.code);
+    if (e.repeat) return;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') tryMovePlayer(0, -1);
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') tryMovePlayer(0, 1);
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') tryMovePlayer(-1, 0);
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') tryMovePlayer(1, 0);
   });
 
   window.addEventListener('resize', resize);
